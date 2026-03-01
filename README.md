@@ -39,6 +39,21 @@ For a personal non-committed config, use `config.local.yaml` and run:
 poetry run is-it-up-to-date -c config.local.yaml
 ```
 
+## Error Notifications
+
+Notifications can be sent through AlarmerBot (Telegram gateway) when checks fail
+or when runtime/config errors happen.
+
+```yaml
+notifications:
+  on_error:
+    alarmer_key: "<YOUR_ALARMER_KEY>"
+```
+
+Behavior:
+- Non-zero run outcome triggers notification if key is configured.
+- If notification delivery fails, process exits with code `2`.
+
 ## Development Commands
 
 ```bash

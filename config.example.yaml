@@ -3,3 +3,7 @@ checks:
     mode: file_newer_than
     path: /var/data/source.csv
     newer_than_days: 7
+
+notifications:
+  on_error:
+    alarmer_key: "<YOUR_ALARMER_KEY>"

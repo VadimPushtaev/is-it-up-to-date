@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import yaml
 
-from is_it_up_to_date.config_types import AppConfig, FileNewerThanCheck
+from is_it_up_to_date.config_types import (
+    AppConfig,
+    FileNewerThanCheck,
+    NotificationsConfig,
+    OnErrorNotificationConfig,
+)
 
 
 class ConfigError(ValueError):
@@ -17,8 +23,9 @@ def load_config(path: Path) -> AppConfig:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ConfigError("Config root must be a mapping with key 'checks'.")
+    raw_map = cast(dict[str, object], raw)
 
-    checks_value = raw.get("checks")
+    checks_value = raw_map.get("checks")
     if not isinstance(checks_value, list):
         raise ConfigError("Config must contain a 'checks' list.")
 
@@ -54,4 +61,48 @@ def load_config(path: Path) -> AppConfig:
             )
         )
 
-    return AppConfig(checks=checks)
+    notifications = _parse_notifications(raw_map.get("notifications"))
+    config = AppConfig(checks=checks)
+    if notifications is not None:
+        config["notifications"] = notifications
+    return config
+
+
+def load_alarmer_key_for_error_notifications(path: Path) -> str | None:
+    """Best-effort key extraction for error paths where full config may be invalid."""
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, yaml.YAMLError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    notifications = raw.get("notifications")
+    if not isinstance(notifications, dict):
+        return None
+    on_error = notifications.get("on_error")
+    if not isinstance(on_error, dict):
+        return None
+    key = on_error.get("alarmer_key")
+    if not isinstance(key, str) or not key.strip():
+        return None
+    return key.strip()
+
+
+def _parse_notifications(value: object) -> NotificationsConfig | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ConfigError("notifications must be a mapping.")
+
+    on_error_value = value.get("on_error")
+    notifications: NotificationsConfig = {}
+    if on_error_value is None:
+        return notifications
+    if not isinstance(on_error_value, dict):
+        raise ConfigError("notifications.on_error must be a mapping.")
+
+    key = on_error_value.get("alarmer_key")
+    if not isinstance(key, str) or not key.strip():
+        raise ConfigError("notifications.on_error.alarmer_key must be a non-empty string.")
+    notifications["on_error"] = OnErrorNotificationConfig(alarmer_key=key.strip())
+    return notifications
