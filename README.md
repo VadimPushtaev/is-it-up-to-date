@@ -14,29 +14,30 @@ poetry run is-it-up-to-date --help
 This repository currently provides:
 
 - Poetry project and `src/` package layout
-- A minimal CLI entrypoint
-- A typed configuration contract
-- A sample YAML config containing both initial check modes
+- A working CLI with real check execution for one mode
+- A typed configuration contract and YAML loader
+- A sample YAML config for the implemented mode
 - Test and lint/type-check tooling defaults
 
-Check execution is intentionally not implemented yet.
+Additional modes are still to be implemented.
 
 ## Configuration
 
 Use a YAML file with a top-level `checks` list. Each item has an `id`, `mode`, and mode-specific fields.
 
-Supported scaffold modes:
+Implemented mode:
 
 - `file_newer_than`
   - `path`: file path to inspect
-  - `newer_than`: threshold date/time string
-- `xlsx_newest_date_max_age`
-  - `path`: XLSX file path
-  - `max_age_days`: maximum allowed age in days for the newest date value
-  - `sheet` (optional): worksheet name
-  - `column` (optional): column name/letter containing date values
+  - `newer_than_days`: file must be modified within the last N days
 
 See `config.example.yaml` for a working sample.
+
+For a personal non-committed config, use `config.local.yaml` and run:
+
+```bash
+poetry run is-it-up-to-date -c config.local.yaml
+```
 
 ## Development Commands
 
@@ -48,6 +49,5 @@ poetry run mypy src
 
 ## Roadmap
 
-- Implement config loading and validation helpers
-- Implement mode executors (`file_newer_than`, `xlsx_newest_date_max_age`)
-- Add result reporting and non-zero exit codes on failures
+- Implement `xlsx_newest_date_max_age` mode
+- Add richer output formats (for example JSON for automation)

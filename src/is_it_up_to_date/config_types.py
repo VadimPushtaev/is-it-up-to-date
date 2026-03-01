@@ -1,27 +1,18 @@
 """Typed configuration contracts for check definitions."""
 
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, TypedDict
 
-Mode = Literal["file_newer_than", "xlsx_newest_date_max_age"]
+Mode = Literal["file_newer_than"]
 
 
 class FileNewerThanCheck(TypedDict):
     id: str
     mode: Literal["file_newer_than"]
     path: str
-    newer_than: str
+    newer_than_days: float
 
 
-class XlsxNewestDateMaxAgeCheck(TypedDict):
-    id: str
-    mode: Literal["xlsx_newest_date_max_age"]
-    path: str
-    max_age_days: int
-    sheet: NotRequired[str]
-    column: NotRequired[str]
-
-
-CheckConfig = FileNewerThanCheck | XlsxNewestDateMaxAgeCheck
+CheckConfig = FileNewerThanCheck
 
 
 class AppConfig(TypedDict):
