@@ -1,0 +1,41 @@
+[tool.poetry]
+name = "is-it-up-to-date"
+version = "0.1.0"
+description = "Check operational artifacts for freshness based on YAML configuration."
+authors = ["Vadim <vadim@example.com>"]
+readme = "README.md"
+packages = [{ include = "is_it_up_to_date", from = "src" }]
+
+[tool.poetry.dependencies]
+python = ">=3.12,<4.0"
+pyyaml = "^6.0.2"
+
+[tool.poetry.group.dev.dependencies]
+mypy = "^1.15.0"
+pre-commit = "^4.2.0"
+pytest = "^8.3.5"
+ruff = "^0.11.0"
+
+[tool.poetry.scripts]
+is-it-up-to-date = "is_it_up_to_date.cli:main"
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

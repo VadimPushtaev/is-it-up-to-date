@@ -1,0 +1,12 @@
+checks:
+  - id: source-data-freshness
+    mode: file_newer_than
+    path: /var/data/source.csv
+    newer_than: "2026-03-01T00:00:00Z"
+
+  - id: report-date-freshness
+    mode: xlsx_newest_date_max_age
+    path: /var/data/report.xlsx
+    max_age_days: 3
+    sheet: KPI
+    column: B
