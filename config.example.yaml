@@ -4,6 +4,12 @@ checks:
     path: /var/data/source.csv
     newer_than_days: 7
 
+  - id: source-sheet-date-is-fresh
+    mode: gsheet_last_date_newer_than
+    sheet_url: https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>/edit#gid=0
+    column: A
+    newer_than_days: 7
+
 notifications:
   on_error:
     alarmer_key: "<YOUR_ALARMER_KEY>"

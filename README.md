@@ -14,22 +14,27 @@ poetry run is-it-up-to-date --help
 This repository currently provides:
 
 - Poetry project and `src/` package layout
-- A working CLI with real check execution for one mode
+- A working CLI with real check execution for implemented modes
 - A typed configuration contract and YAML loader
-- A sample YAML config for the implemented mode
+- A sample YAML config for implemented modes
 - Test and lint/type-check tooling defaults
-
-Additional modes are still to be implemented.
 
 ## Configuration
 
 Use a YAML file with a top-level `checks` list. Each item has an `id`, `mode`, and mode-specific fields.
 
-Implemented mode:
+Implemented modes:
 
 - `file_newer_than`
   - `path`: file path to inspect
   - `newer_than_days`: file must be modified within the last N days
+
+- `gsheet_last_date_newer_than`
+  - `sheet_url`: Google Sheets URL (must be shared/publicly readable)
+  - `column`: column letters to inspect (for example `A`, `B`, `AA`)
+  - `newer_than_days`: last parseable date in the column must be within the last N days
+  - Empty or non-parseable cells are ignored
+  - The check uses the last parseable date by row order
 
 See `config.example.yaml` for a working sample.
 
@@ -61,8 +66,3 @@ poetry run pytest
 poetry run ruff check .
 poetry run mypy src
 ```
-
-## Roadmap
-
-- Implement `xlsx_newest_date_max_age` mode
-- Add richer output formats (for example JSON for automation)

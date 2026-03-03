@@ -33,6 +33,92 @@ def test_load_config_parses_notifications(tmp_path: Path) -> None:
     assert config["notifications"]["on_error"]["alarmer_key"] == "abc123"
 
 
+def test_load_config_parses_gsheet_last_date_newer_than(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        "\n".join(
+            [
+                "checks:",
+                "  - id: sheet-date",
+                "    mode: gsheet_last_date_newer_than",
+                "    sheet_url: https://docs.google.com/spreadsheets/d/spreadsheet123/edit#gid=999",
+                "    column: a",
+                "    newer_than_days: 3",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(cfg)
+    check = config["checks"][0]
+    assert check["mode"] == "gsheet_last_date_newer_than"
+    assert check["column"] == "A"
+
+
+def test_load_config_rejects_invalid_sheet_url(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        "\n".join(
+            [
+                "checks:",
+                "  - id: sheet-date",
+                "    mode: gsheet_last_date_newer_than",
+                "    sheet_url: https://example.com/not-google-sheet",
+                "    column: A",
+                "    newer_than_days: 3",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigError, match="sheet_url must be a Google Sheets URL"):
+        load_config(cfg)
+
+
+def test_load_config_rejects_invalid_column(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        "\n".join(
+            [
+                "checks:",
+                "  - id: sheet-date",
+                "    mode: gsheet_last_date_newer_than",
+                "    sheet_url: https://docs.google.com/spreadsheets/d/spreadsheet123/edit#gid=999",
+                "    column: A1",
+                "    newer_than_days: 3",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigError, match="column must contain only letters A-Z"):
+        load_config(cfg)
+
+
+def test_load_config_rejects_invalid_gsheet_newer_than_days(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        "\n".join(
+            [
+                "checks:",
+                "  - id: sheet-date",
+                "    mode: gsheet_last_date_newer_than",
+                "    sheet_url: https://docs.google.com/spreadsheets/d/spreadsheet123/edit#gid=999",
+                "    column: A",
+                "    newer_than_days: -1",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigError, match="newer_than_days must be >= 0"):
+        load_config(cfg)
+
+
 def test_load_config_rejects_invalid_notification_shape(tmp_path: Path) -> None:
     cfg = tmp_path / "config.yaml"
     cfg.write_text(
