@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import requests
 
-ALARMBOT_URL = "https://alarmerbot.ru/"
+ALARMBOT_URL = "https://alarmerbot.getmy.dev/"
 
 
 def send_alarmer_message(key: str, text: str, timeout_seconds: float = 10.0) -> bool:
