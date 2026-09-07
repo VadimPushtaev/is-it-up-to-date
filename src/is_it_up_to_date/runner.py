@@ -16,11 +16,15 @@ import requests
 from is_it_up_to_date.config_types import (
     AppConfig,
     FileNewerThanCheck,
+    GoodSyncLastSyncNewerThanCheck,
     GSheetLastDateNewerThanCheck,
 )
 
 SECONDS_PER_DAY = 24 * 60 * 60
 SPREADSHEET_ID_PATTERN = re.compile(r"/spreadsheets/d/([^/]+)")
+GOODSYNC_SYNC_COMPLETE_PATTERN = re.compile(
+    r"^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}): == Sync Complete\b"
+)
 DATE_FORMATS = (
     "%Y-%m-%d",
     "%Y/%m/%d",
@@ -50,7 +54,10 @@ def run_checks(config: AppConfig, now_ts: float | None = None) -> list[CheckResu
         if check["mode"] == "file_newer_than":
             results.append(_run_file_newer_than_check(check, current_ts))
             continue
-        results.append(_run_gsheet_last_date_newer_than_check(check, current_ts))
+        if check["mode"] == "gsheet_last_date_newer_than":
+            results.append(_run_gsheet_last_date_newer_than_check(check, current_ts))
+            continue
+        results.append(_run_goodsync_last_sync_newer_than_check(check, current_ts))
 
     return results
 
@@ -103,8 +110,7 @@ def _run_gsheet_last_date_newer_than_check(
         )
 
     export_url = (
-        f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/export"
-        f"?format=csv&gid={gid}"
+        f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/export?format=csv&gid={gid}"
     )
 
     try:
@@ -168,6 +174,89 @@ def _run_gsheet_last_date_newer_than_check(
     )
 
 
+def _run_goodsync_last_sync_newer_than_check(
+    check: GoodSyncLastSyncNewerThanCheck, now_ts: float
+) -> CheckResult:
+    gsdata_path = Path(check["gsdata_path"])
+    if not gsdata_path.exists():
+        return CheckResult(
+            id=check["id"],
+            mode=check["mode"],
+            ok=False,
+            message=f"GoodSync _gsdata_ directory does not exist: {gsdata_path}",
+        )
+    if not gsdata_path.is_dir():
+        return CheckResult(
+            id=check["id"],
+            mode=check["mode"],
+            ok=False,
+            message=f"GoodSync _gsdata_ path is not a directory: {gsdata_path}",
+        )
+
+    log_paths = sorted(gsdata_path.glob("*.log"))
+    if not log_paths:
+        return CheckResult(
+            id=check["id"],
+            mode=check["mode"],
+            ok=False,
+            message=f"no GoodSync log files found in: {gsdata_path}",
+        )
+
+    latest_sync: tuple[float, str, Path] | None = None
+    for log_path in log_paths:
+        try:
+            log_text = log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            return CheckResult(
+                id=check["id"],
+                mode=check["mode"],
+                ok=False,
+                message=f"failed to read GoodSync log {log_path}: {exc}",
+            )
+
+        for line in log_text.splitlines():
+            parsed = _parse_goodsync_sync_complete_datetime(line)
+            if parsed is None:
+                continue
+            parsed_ts = parsed.timestamp()
+            if latest_sync is None or parsed_ts > latest_sync[0]:
+                latest_sync = (parsed_ts, parsed.strftime("%Y-%m-%d %H:%M:%S"), log_path)
+
+    if latest_sync is None:
+        return CheckResult(
+            id=check["id"],
+            mode=check["mode"],
+            ok=False,
+            message=f"no GoodSync completed sync entries found in: {gsdata_path}",
+        )
+
+    latest_sync_ts, latest_sync_value, latest_sync_log = latest_sync
+    age_seconds = max(0.0, now_ts - latest_sync_ts)
+    threshold_ts = now_ts - (check["newer_than_days"] * SECONDS_PER_DAY)
+    if latest_sync_ts >= threshold_ts:
+        return CheckResult(
+            id=check["id"],
+            mode=check["mode"],
+            ok=True,
+            message=(
+                f"last GoodSync completed sync value={latest_sync_value} "
+                f"log={latest_sync_log.name} is recent enough: "
+                f"age={age_seconds / SECONDS_PER_DAY:.2f}d <= {check['newer_than_days']:.2f}d"
+            ),
+        )
+
+    return CheckResult(
+        id=check["id"],
+        mode=check["mode"],
+        ok=False,
+        message=(
+            f"last GoodSync completed sync value={latest_sync_value} "
+            f"log={latest_sync_log.name} is too old: "
+            f"age={age_seconds / SECONDS_PER_DAY:.2f}d > {check['newer_than_days']:.2f}d"
+        ),
+    )
+
+
 def _extract_google_sheet_parts(sheet_url: str) -> tuple[str | None, str]:
     parsed = urlparse(sheet_url)
     match = SPREADSHEET_ID_PATTERN.search(parsed.path)
@@ -212,6 +301,17 @@ def _parse_cell_datetime(value: str) -> datetime | None:
             continue
 
     return None
+
+
+def _parse_goodsync_sync_complete_datetime(line: str) -> datetime | None:
+    match = GOODSYNC_SYNC_COMPLETE_PATTERN.match(line)
+    if match is None:
+        return None
+
+    try:
+        return datetime.strptime(match.group("timestamp"), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
 
 
 def _normalize_datetime(value: datetime) -> datetime:

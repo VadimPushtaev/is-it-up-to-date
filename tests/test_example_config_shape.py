@@ -16,3 +16,4 @@ def test_example_config_contains_file_newer_than_mode() -> None:
     modes = {item["mode"] for item in checks if isinstance(item, dict) and "mode" in item}
     assert "file_newer_than" in modes
     assert "gsheet_last_date_newer_than" in modes
+    assert "goodsync_last_sync_newer_than" in modes

@@ -10,6 +10,11 @@ checks:
     column: A
     newer_than_days: 7
 
+  - id: goodsync-backup-is-fresh
+    mode: goodsync_last_sync_newer_than
+    gsdata_path: /var/backups/_gsdata_
+    newer_than_days: 1
+
 notifications:
   on_error:
     alarmer_key: "<YOUR_ALARMER_KEY>"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -12,6 +13,10 @@ from is_it_up_to_date.runner import run_checks
 def _touch_with_mtime(path: Path, mtime: float) -> None:
     path.write_text("x", encoding="utf-8")
     os.utime(path, (mtime, mtime))
+
+
+def _local_ts(value: str) -> float:
+    return datetime.strptime(value, "%Y-%m-%d %H:%M:%S").timestamp()
 
 
 def test_file_newer_than_passes_when_recent(tmp_path: Path) -> None:
@@ -260,3 +265,180 @@ def test_gsheet_last_date_newer_than_defaults_gid_to_zero(monkeypatch) -> None:
     assert requested_urls == [
         "https://docs.google.com/spreadsheets/d/spreadsheet123/export?format=csv&gid=0"
     ]
+
+
+def test_goodsync_last_sync_newer_than_passes_when_recent(tmp_path: Path) -> None:
+    gsdata_path = tmp_path / "_gsdata_"
+    gsdata_path.mkdir()
+    (gsdata_path / "2026-0721-114518-host-job.log").write_text(
+        "\n".join(
+            [
+                "2026-07-21 11:46:20: == Sync Started by User Command",
+                "2026-07-21 11:46:33: == Sync Complete. Time: 00:00:13, OK: 54, Errors: 0",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    config: AppConfig = {
+        "checks": [
+            {
+                "id": "goodsync",
+                "mode": "goodsync_last_sync_newer_than",
+                "gsdata_path": str(gsdata_path),
+                "newer_than_days": 1.0,
+            }
+        ]
+    }
+
+    result = run_checks(config, now_ts=_local_ts("2026-07-21 12:00:00"))[0]
+
+    assert result.ok is True
+    assert "value=2026-07-21 11:46:33" in result.message
+
+
+def test_goodsync_last_sync_newer_than_fails_when_too_old(tmp_path: Path) -> None:
+    gsdata_path = tmp_path / "_gsdata_"
+    gsdata_path.mkdir()
+    (gsdata_path / "2026-0720-100000-host-job.log").write_text(
+        "2026-07-20 10:00:00: == Sync Complete. Time: 00:00:03, OK: 37, Errors: 0\n",
+        encoding="utf-8",
+    )
+    config: AppConfig = {
+        "checks": [
+            {
+                "id": "goodsync",
+                "mode": "goodsync_last_sync_newer_than",
+                "gsdata_path": str(gsdata_path),
+                "newer_than_days": 1.0,
+            }
+        ]
+    }
+
+    result = run_checks(config, now_ts=_local_ts("2026-07-22 12:00:00"))[0]
+
+    assert result.ok is False
+    assert "is too old" in result.message
+
+
+def test_goodsync_last_sync_newer_than_fails_when_path_missing(tmp_path: Path) -> None:
+    config: AppConfig = {
+        "checks": [
+            {
+                "id": "goodsync",
+                "mode": "goodsync_last_sync_newer_than",
+                "gsdata_path": str(tmp_path / "missing" / "_gsdata_"),
+                "newer_than_days": 1.0,
+            }
+        ]
+    }
+
+    result = run_checks(config, now_ts=_local_ts("2026-07-21 12:00:00"))[0]
+
+    assert result.ok is False
+    assert "does not exist" in result.message
+
+
+def test_goodsync_last_sync_newer_than_fails_when_path_is_not_directory(
+    tmp_path: Path,
+) -> None:
+    gsdata_path = tmp_path / "_gsdata_"
+    gsdata_path.write_text("not a directory", encoding="utf-8")
+    config: AppConfig = {
+        "checks": [
+            {
+                "id": "goodsync",
+                "mode": "goodsync_last_sync_newer_than",
+                "gsdata_path": str(gsdata_path),
+                "newer_than_days": 1.0,
+            }
+        ]
+    }
+
+    result = run_checks(config, now_ts=_local_ts("2026-07-21 12:00:00"))[0]
+
+    assert result.ok is False
+    assert "not a directory" in result.message
+
+
+def test_goodsync_last_sync_newer_than_fails_when_no_logs(tmp_path: Path) -> None:
+    gsdata_path = tmp_path / "_gsdata_"
+    gsdata_path.mkdir()
+    config: AppConfig = {
+        "checks": [
+            {
+                "id": "goodsync",
+                "mode": "goodsync_last_sync_newer_than",
+                "gsdata_path": str(gsdata_path),
+                "newer_than_days": 1.0,
+            }
+        ]
+    }
+
+    result = run_checks(config, now_ts=_local_ts("2026-07-21 12:00:00"))[0]
+
+    assert result.ok is False
+    assert "no GoodSync log files found" in result.message
+
+
+def test_goodsync_last_sync_newer_than_fails_without_completed_sync_lines(
+    tmp_path: Path,
+) -> None:
+    gsdata_path = tmp_path / "_gsdata_"
+    gsdata_path.mkdir()
+    (gsdata_path / "2026-0721-114518-host-job.log").write_text(
+        "\n".join(
+            [
+                "2026-07-21 11:45:18: -- Analysis Started by User Command",
+                "2026-07-21 11:46:20: == Sync Started by User Command",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    config: AppConfig = {
+        "checks": [
+            {
+                "id": "goodsync",
+                "mode": "goodsync_last_sync_newer_than",
+                "gsdata_path": str(gsdata_path),
+                "newer_than_days": 1.0,
+            }
+        ]
+    }
+
+    result = run_checks(config, now_ts=_local_ts("2026-07-21 12:00:00"))[0]
+
+    assert result.ok is False
+    assert "no GoodSync completed sync entries found" in result.message
+
+
+def test_goodsync_last_sync_newer_than_uses_newest_completed_sync_across_logs(
+    tmp_path: Path,
+) -> None:
+    gsdata_path = tmp_path / "_gsdata_"
+    gsdata_path.mkdir()
+    (gsdata_path / "old.log").write_text(
+        "2026-07-20 11:46:33: == Sync Complete. Time: 00:00:13, OK: 54, Errors: 0\n",
+        encoding="utf-8",
+    )
+    (gsdata_path / "new.log").write_text(
+        "2026-07-21 11:40:21: == Sync Complete. Time: 00:00:03, OK: 37, Errors: 0\n",
+        encoding="utf-8",
+    )
+    config: AppConfig = {
+        "checks": [
+            {
+                "id": "goodsync",
+                "mode": "goodsync_last_sync_newer_than",
+                "gsdata_path": str(gsdata_path),
+                "newer_than_days": 1.0,
+            }
+        ]
+    }
+
+    result = run_checks(config, now_ts=_local_ts("2026-07-21 12:00:00"))[0]
+
+    assert result.ok is True
+    assert "value=2026-07-21 11:40:21" in result.message
+    assert "log=new.log" in result.message

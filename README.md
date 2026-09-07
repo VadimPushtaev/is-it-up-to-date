@@ -36,6 +36,12 @@ Implemented modes:
   - Empty or non-parseable cells are ignored
   - The check uses the last parseable date by row order
 
+- `goodsync_last_sync_newer_than`
+  - `gsdata_path`: path to a GoodSync `_gsdata_` directory
+  - `newer_than_days`: last completed sync must be within the last N days
+  - The check reads top-level `*.log` files and uses the newest `== Sync Complete` timestamp
+  - `_insync_v4.gsl` is ignored because it records sync start/in-progress metadata
+
 See `config.example.yaml` for a working sample.
 
 For a personal non-committed config, use `config.local.yaml` and run:

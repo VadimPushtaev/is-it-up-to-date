@@ -12,6 +12,7 @@ from is_it_up_to_date.config_types import (
     AppConfig,
     CheckConfig,
     FileNewerThanCheck,
+    GoodSyncLastSyncNewerThanCheck,
     GSheetLastDateNewerThanCheck,
     NotificationsConfig,
     OnErrorNotificationConfig,
@@ -46,6 +47,9 @@ def load_config(path: Path) -> AppConfig:
             continue
         if mode == "gsheet_last_date_newer_than":
             checks.append(_parse_gsheet_last_date_newer_than_check(item, index))
+            continue
+        if mode == "goodsync_last_sync_newer_than":
+            checks.append(_parse_goodsync_last_sync_newer_than_check(item, index))
             continue
         raise ConfigError(f"checks[{index}].mode '{mode}' is not supported.")
 
@@ -150,5 +154,31 @@ def _parse_gsheet_last_date_newer_than_check(
         mode="gsheet_last_date_newer_than",
         sheet_url=sheet_url,
         column=column.upper(),
+        newer_than_days=newer_than_days_float,
+    )
+
+
+def _parse_goodsync_last_sync_newer_than_check(
+    item: dict[str, object], index: int
+) -> GoodSyncLastSyncNewerThanCheck:
+    check_id = item.get("id")
+    gsdata_path = item.get("gsdata_path")
+    newer_than_days = item.get("newer_than_days")
+
+    if not isinstance(check_id, str) or not check_id:
+        raise ConfigError(f"checks[{index}].id must be a non-empty string.")
+    if not isinstance(gsdata_path, str) or not gsdata_path:
+        raise ConfigError(f"checks[{index}].gsdata_path must be a non-empty string.")
+    if not isinstance(newer_than_days, int | float):
+        raise ConfigError(f"checks[{index}].newer_than_days must be a number.")
+
+    newer_than_days_float = float(newer_than_days)
+    if newer_than_days_float < 0:
+        raise ConfigError(f"checks[{index}].newer_than_days must be >= 0.")
+
+    return GoodSyncLastSyncNewerThanCheck(
+        id=check_id,
+        mode="goodsync_last_sync_newer_than",
+        gsdata_path=gsdata_path,
         newer_than_days=newer_than_days_float,
     )

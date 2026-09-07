@@ -2,7 +2,11 @@
 
 from typing import Literal, NotRequired, TypedDict
 
-Mode = Literal["file_newer_than", "gsheet_last_date_newer_than"]
+Mode = Literal[
+    "file_newer_than",
+    "gsheet_last_date_newer_than",
+    "goodsync_last_sync_newer_than",
+]
 
 
 class FileNewerThanCheck(TypedDict):
@@ -20,7 +24,14 @@ class GSheetLastDateNewerThanCheck(TypedDict):
     newer_than_days: float
 
 
-CheckConfig = FileNewerThanCheck | GSheetLastDateNewerThanCheck
+class GoodSyncLastSyncNewerThanCheck(TypedDict):
+    id: str
+    mode: Literal["goodsync_last_sync_newer_than"]
+    gsdata_path: str
+    newer_than_days: float
+
+
+CheckConfig = FileNewerThanCheck | GSheetLastDateNewerThanCheck | GoodSyncLastSyncNewerThanCheck
 
 
 class OnErrorNotificationConfig(TypedDict):
